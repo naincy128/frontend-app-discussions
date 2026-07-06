@@ -76,7 +76,8 @@ const Comment = ({
   showFullThread = true,
   openRestrictionDialogue,
 }) => {
-  const comment = useSelector(selectCommentOrResponseById(commentId));
+  const selectComment = useMemo(() => selectCommentOrResponseById(commentId), [commentId]);
+  const comment = useSelector(selectComment);
   const {
     id,
     parentId,
@@ -124,7 +125,8 @@ const Comment = ({
   const [isReporting, showReportConfirmation, hideReportConfirmation] = useToggle(false);
   const [isLearnerMuting, showLearnerMuteModal, hideLearnerMuteModal] = useToggle(false);
   const [isLearnerUnmuting, showLearnerUnmuteModal, hideLearnerUnmuteModal] = useToggle(false);
-  const inlineReplies = useSelector(selectCommentResponses(id, learnerUsername));
+  const selectInlineReplies = useMemo(() => selectCommentResponses(id, learnerUsername), [id, learnerUsername]);
+  const inlineReplies = useSelector(selectInlineReplies);
   const inlineRepliesIds = useSelector(selectCommentResponsesIds(id));
   const hasMorePages = useSelector(selectCommentHasMorePages(id));
   const currentPage = useSelector(selectCommentCurrentPage(id));
@@ -140,8 +142,8 @@ const Comment = ({
   );
 
   // Check if comment author is muted by current user
-  const personalMutedUsers = useSelector(state => state.learners?.mutedUsers?.personal || []);
-  const courseWideMutedUsers = useSelector(state => state.learners?.mutedUsers?.course || []);
+  const personalMutedUsers = useSelector(state => state.learners.mutedUsers.personal);
+  const courseWideMutedUsers = useSelector(state => state.learners.mutedUsers.course);
   const isAuthorMuted = author
     ? (personalMutedUsers.includes(author) || courseWideMutedUsers.includes(author))
     : false;

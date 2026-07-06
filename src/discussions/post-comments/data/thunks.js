@@ -43,6 +43,9 @@ function normaliseComments(data) {
   const commentsInComments = {};
   const commentsById = {};
   const ids = [];
+  // Use Sets for O(1) duplicate checking instead of O(n) Array.includes
+  const seenInThreads = {};
+  const seenInComments = {};
   results.forEach(
     comment => {
       const { parentId, threadId, id } = comment;
@@ -50,15 +53,19 @@ function normaliseComments(data) {
       if (parentId) {
         if (!commentsInComments[parentId]) {
           commentsInComments[parentId] = [];
+          seenInComments[parentId] = new Set();
         }
-        if (!commentsInComments[parentId].includes(id)) {
+        if (!seenInComments[parentId].has(id)) {
+          seenInComments[parentId].add(id);
           commentsInComments[parentId].push(id);
         }
       } else {
         if (!commentsInThreads[threadId]) {
           commentsInThreads[threadId] = [];
+          seenInThreads[threadId] = new Set();
         }
-        if (!commentsInThreads[threadId].includes(id)) {
+        if (!seenInThreads[threadId].has(id)) {
+          seenInThreads[threadId].add(id);
           commentsInThreads[threadId].push(id);
         }
       }
