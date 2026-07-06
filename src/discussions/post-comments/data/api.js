@@ -55,7 +55,7 @@ export const getThreadComments = async (threadId, {
     includeMuted,
   });
 
-  const { data } = await getAuthenticatedHttpClient().get(getCommentsApiUrl(), { params: { ...params, signal } });
+  const { data } = await getAuthenticatedHttpClient().get(getCommentsApiUrl(), { params, signal });
   return data;
 };
 

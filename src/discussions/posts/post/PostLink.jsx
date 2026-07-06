@@ -12,6 +12,7 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import { AvatarOutlineAndLabelColors, Routes, ThreadType } from '../../../data/constants';
 import AuthorLabel from '../../common/AuthorLabel';
 import DiscussionContext from '../../common/context';
+import { selectMutedCommentCountForThread } from '../../post-comments/data/selectors';
 import { discussionsPath, getAuthorRoles, isPostPreviewAvailable } from '../../utils';
 import { selectThread } from '../data/selectors';
 import messages from './messages';
@@ -104,10 +105,17 @@ const PostLink = ({
   const isPostRead = read || (!read && commentCount !== unreadCommentCount);
   const shouldUseSingleLineAuthorRole = ['learners', 'posts', 'my-posts'].includes(page);
 
+  // Decrement the badge by the number of loaded muted-user comments/responses.
+  const mutedCommentCount = useSelector(selectMutedCommentCountForThread(postId));
+
   // Check if viewing a muted user's activity and if this post is from non-muted author
   const personalMutedUsers = useSelector(state => state.learners?.mutedUsers?.personal || []);
   const courseWideMutedUsers = useSelector(state => state.learners?.mutedUsers?.course || []);
   const allMutedUsers = [...personalMutedUsers, ...courseWideMutedUsers];
+  const isMutedAuthorPost = !!(author && allMutedUsers.includes(author));
+  const effectiveCommentCount = isMutedAuthorPost
+    ? (commentCount || 0)
+    : Math.max(0, (commentCount || 0) - mutedCommentCount);
 
   // If learnerUsername exists, we're viewing a specific user's activity
   // Show icon if: learnerUsername is muted AND post author is NOT the muted user (so post contains muted comments)
@@ -240,7 +248,7 @@ const PostLink = ({
             voted={voted}
             voteCount={voteCount}
             following={following}
-            commentCount={commentCount}
+            commentCount={effectiveCommentCount}
             unreadCommentCount={unreadCommentCount}
             groupId={groupId}
             groupName={groupName}

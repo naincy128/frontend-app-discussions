@@ -88,16 +88,6 @@ const LearnerCard = ({ learner }) => {
               )}
             </div>
           </div>
-          {threads !== null && (
-            <LearnerFooter
-              inactiveFlags={inactiveFlags}
-              activeFlags={activeFlags}
-              threads={threads}
-              responses={responses}
-              replies={replies}
-              username={username}
-            />
-          )}
         </div>
       </Link>
     );

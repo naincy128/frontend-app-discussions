@@ -12,7 +12,6 @@ import {
   fetchMutedUsersSuccess,
 } from '../learners/data/slices';
 import { setStatusFilter } from '../posts/data';
-import { fetchThreads } from '../posts/data/thunks';
 import { getHttpErrorStatus } from '../utils';
 import {
   getDiscussionsConfig,
@@ -32,6 +31,7 @@ import {
   muteUserSuccess,
   unmuteUserFailed,
   unmuteUserRequest,
+  unmuteUserSuccess,
 } from './slices';
 
 /**
@@ -92,11 +92,35 @@ export function fetchMutedUsersThunk(courseId) {
         include_usernames: 'true',
       });
 
-      dispatch(fetchMutedUsersSuccess({
-        mutedUsers: response.muted_users || [],
-        personalMutedUsers: (response.personal_muted_users || []).map(u => u.username).filter(Boolean),
-        courseWideMutedUsers: (response.course_wide_muted_users || []).map(u => u.username).filter(Boolean),
-      }));
+      // The API may return muted users in different fields depending on the scope and version of the API.
+      const personalList = (response.personal_muted_users || []).map(u => ({
+        ...(typeof u === 'object' ? u : {}),
+        username: typeof u === 'string' ? u : u.username,
+        scope: 'personal',
+      })).filter(u => u.username);
+
+      const courseList = (response.course_wide_muted_users || []).map(u => ({
+        ...(typeof u === 'object' ? u : {}),
+        username: typeof u === 'string' ? u : u.username,
+        scope: 'course',
+      })).filter(u => u.username);
+
+      // Merge with any top-level muted_users the API may return (legacy/combined field)
+      const combinedMutedUsers = [
+        ...(response.muted_users || []),
+        ...personalList,
+        ...courseList,
+      ];
+
+      // Deduplicate by username (prefer items with scope set)
+      const seenUsernames = new Set();
+      const dedupedMutedUsers = combinedMutedUsers.filter(u => {
+        if (!u.username || seenUsernames.has(u.username)) { return false; }
+        seenUsernames.add(u.username);
+        return true;
+      });
+
+      dispatch(fetchMutedUsersSuccess({ mutedUsers: dedupedMutedUsers }));
     } catch (error) {
       dispatch(fetchMutedUsersFailed(error.message));
       logError(error);
@@ -116,12 +140,11 @@ export function muteUserThunk(username, isCourseWide = false) {
     try {
       dispatch(muteUserRequest());
       await muteUser(courseId, username, isCourseWide);
+      dispatch(muteUserSuccess({ username, isCourseWide }));
+      // filterMutedThreads selector hides the muted user's posts the moment this completes.
+      // Do NOT dispatch fetchThreads here — that would overwrite pages[0] with generic
+      // unfiltered data and make other users' posts disappear from the current view.
       dispatch(fetchMutedUsersThunk(courseId));
-      dispatch(fetchThreads(courseId, {
-        orderBy: 'last_activity_at',
-        page: 1,
-        pageSize: 20,
-      }));
     } catch (error) {
       dispatch(muteUserFailed(error.message));
       logError(error);
@@ -141,12 +164,9 @@ export function unmuteUserThunk(username, isCourseWide = false) {
     try {
       dispatch(unmuteUserRequest());
       await unmuteUser(courseId, username, isCourseWide);
+      dispatch(unmuteUserSuccess({ username, isCourseWide }));
+      // Same reasoning: filterMutedThreads selector restores the user's posts immediately.
       dispatch(fetchMutedUsersThunk(courseId));
-      dispatch(fetchThreads(courseId, {
-        orderBy: 'last_activity_at',
-        page: 1,
-        pageSize: 20,
-      }));
     } catch (error) {
       dispatch(unmuteUserFailed(error.message));
       logError(error);
@@ -173,11 +193,7 @@ export function muteAndReportUserThunk(username, postId) {
       }));
 
       dispatch(fetchMutedUsersThunk(courseId));
-      dispatch(fetchThreads(courseId, {
-        orderBy: 'last_activity_at',
-        page: 1,
-        pageSize: 20,
-      }));
+      // Do NOT dispatch fetchThreads — same reasoning as muteUserThunk.
     } catch (error) {
       dispatch(muteUserFailed(error.message));
       logError(error);

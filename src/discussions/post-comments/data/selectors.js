@@ -117,6 +117,34 @@ export const selectCommentCurrentPage = commentId => (
   state => state.comments.responsesPagination[commentId]?.currentPage || null
 );
 
+// Returns the number of loaded comments/responses in a thread whose author is muted.
+// Used by PostLink to decrement the visible activity count badge.
+export const selectMutedCommentCountForThread = (threadId) => createSelector(
+  [
+    state => state.comments.commentsInThreads[threadId],
+    state => state.comments.commentsInComments,
+    state => state.comments.commentsById,
+    state => state.learners?.mutedUsers?.personal || [],
+    state => state.learners?.mutedUsers?.course || [],
+  ],
+  (rootIds, commentsInComments, commentsById, personal, course) => {
+    if (!rootIds) { return 0; }
+    const allMuted = [...personal, ...course];
+    if (allMuted.length === 0) { return 0; }
+    let count = 0;
+    rootIds.forEach((rootId) => {
+      const root = commentsById[rootId];
+      if (root && allMuted.includes(root.author)) { count += 1; }
+      const nestedIds = commentsInComments[rootId] || [];
+      nestedIds.forEach((nestedId) => {
+        const nested = commentsById[nestedId];
+        if (nested && allMuted.includes(nested.author)) { count += 1; }
+      });
+    });
+    return count;
+  },
+);
+
 export const selectCommentsStatus = state => state.comments.status;
 
 export const selectCommentSortOrder = state => state.comments.sortOrder;

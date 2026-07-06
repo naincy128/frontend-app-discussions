@@ -108,6 +108,7 @@ export function usePostComments(threadType) {
     return () => {
       abortController.abort();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postId, threadType, reverseOrder, enableInContextSidebar, showDeleted, shouldIncludeMuted]);
 
   return {
@@ -121,15 +122,8 @@ export function usePostComments(threadType) {
 
 export function useCommentsCount(postId) {
   const { learnerUsername } = useContext(DiscussionContext);
-  const discussions = useSelector(selectThreadComments(postId, learnerUsername));
-  const endorsedQuestions = useSelector(selectThreadComments(postId, learnerUsername));
-  const unendorsedQuestions = useSelector(selectThreadComments(postId, learnerUsername));
-
-  const commentsLength = useMemo(() => (
-    [...discussions, ...endorsedQuestions, ...unendorsedQuestions].length
-  ), [discussions, endorsedQuestions, unendorsedQuestions]);
-
-  return commentsLength;
+  const comments = useSelector(selectThreadComments(postId, learnerUsername));
+  return comments.length;
 }
 
 export const useDraftContent = () => {

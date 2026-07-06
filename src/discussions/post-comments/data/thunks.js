@@ -78,6 +78,18 @@ function normaliseComments(data) {
   };
 }
 
+/**
+ * Tracks in-flight fetchThreadComments calls to prevent duplicate parallel requests.
+ */
+const pendingThreadFetches = new Set();
+
+/**
+ * Tracks in-flight fetchCommentResponses calls by commentId.
+ * Prevents duplicate parallel requests for the same comment's responses
+ * when multiple re-renders or sort-order changes fire simultaneously.
+ */
+const pendingResponseFetches = new Set();
+
 export function fetchThreadComments(
   threadId,
   {
@@ -91,6 +103,11 @@ export function fetchThreadComments(
   } = {},
 ) {
   return async (dispatch, getState) => {
+    const requestKey = `${threadId}-p${page}-r${reverseOrder}-d${showDeleted}-m${includeMuted}`;
+    if (pendingThreadFetches.has(requestKey)) {
+      return;
+    }
+    pendingThreadFetches.add(requestKey);
     try {
       dispatch(fetchCommentsRequest());
       const enableDiscussionBan = selectEnableDiscussionBan(getState());
@@ -109,6 +126,8 @@ export function fetchThreadComments(
         dispatch(fetchCommentsFailed());
       }
       logError(error);
+    } finally {
+      pendingThreadFetches.delete(requestKey);
     }
   };
 }
@@ -117,6 +136,11 @@ export function fetchCommentResponses(commentId, {
   page = 1, reverseOrder = true, showDeleted = false, includeMuted,
 } = {}) {
   return async (dispatch, getState) => {
+    const requestKey = `${commentId}-p${page}-r${reverseOrder}-d${showDeleted}`;
+    if (pendingResponseFetches.has(requestKey)) {
+      return;
+    }
+    pendingResponseFetches.add(requestKey);
     try {
       dispatch(fetchCommentResponsesRequest({ commentId }));
       const enableDiscussionBan = selectEnableDiscussionBan(getState());
@@ -135,6 +159,8 @@ export function fetchCommentResponses(commentId, {
         dispatch(fetchCommentResponsesFailed());
       }
       logError(error);
+    } finally {
+      pendingResponseFetches.delete(requestKey);
     }
   };
 }
